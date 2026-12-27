@@ -1,0 +1,16 @@
+// ground.glsl: the desert near the cube (height field), and the land and sea of the whole Earth
+float hInner(vec2 p, out bool in_){ vec2 u=(p-uHi.xy)/uHi.z+.5; in_=all(greaterThan(u,vec2(.002)))&&all(lessThan(u,vec2(.998))); return textureLod(tHi,u,0.).r; }
+vec3 hTex(vec2 p){ vec2 u=(p-uHi.xy)/uHi.z+.5, v=(p-uHo.xy)/uHo.z+.5; vec2 e=smoothstep(vec2(.5),vec2(.46),abs(u-.5)), o=smoothstep(vec2(.5),vec2(.42),abs(v-.5)); vec3 a=textureLod(tHo,v,0.).rgb*(o.x*o.y); float k=e.x*e.y; return k>0.?mix(a,textureLod(tHi,u,0.).rgb,k):a; }
+float hgt(vec2 p){ return hTex(p).x*.001; }                    // km
+vec3 hNor(vec2 p, float e){ return normalize(vec3(hgt(p-vec2(e,0))-hgt(p+vec2(e,0)),hgt(p-vec2(0,e))-hgt(p+vec2(0,e)),2.*e)); }
+float lonlat(vec3 e, out vec2 uv){ uv=vec2(atan(e.y,e.x)/(2.*PI)+.5,.5-asin(clamp(e.z,-1.,1.))/PI); return asin(clamp(e.z,-1.,1.))*180./PI; }
+float landRaw(vec2 uv){ vec2 s=vec2(8192,4096),q=uv*s-.5,f=fract(q),i=floor(q); vec2 w=f*f*(3.-2.*f); vec2 c=(i+w+.5)/s; return mix(textureLod(tLand,uv,0.).r,textureLod(tLand,c,0.).r,.35)*.6+.1*(textureLod(tLand,uv+vec2(1.2,0)/s,0.).r+textureLod(tLand,uv-vec2(1.2,0)/s,0.).r+textureLod(tLand,uv+vec2(0,1.2)/s,0.).r+textureLod(tLand,uv-vec2(0,1.2)/s,0.).r); }
+// coast with detail far below the 5 km of the mask
+float landMask(vec3 N, vec3 e, vec2 uv, float fw){ float m=landRaw(uv); vec3 q=N*R; float edge=m*(1.-m)*4.; if(edge>.02) m+=edge*(.42*fbmL(q/11.,7,.55,fw/11.)); return smoothstep(.5-clamp(fw*.10,.004,.45),.5+clamp(fw*.10,.004,.45),m); }
+float gs(vec2 d, vec2 s){ d/=s; return exp(-dot(d,d)); }
+// colours of the land from latitude, a few remembered places and noise; h = relief for shading
+vec3 landCol(vec3 N, vec2 ll, float fw, out float rel){ vec3 q=N*R; float n1=fbmL(q/900.,5,.5,fw/900.), n2=fbmL(q/60.,6,.55,fw/60.), n3=fbmL(q/4.,5,.55,fw/4.); float lat=ll.y,lon=ll.x,al=abs(lat);
+ float dry=gs(vec2(lon-14.,lat-23.),vec2(24.,9.))+gs(vec2(lon-47.,lat-24.),vec2(13.,10.))+gs(vec2(lon-60.,lat-32.),vec2(12.,8.))+gs(vec2(lon-72.,lat-27.),vec2(5.,5.))+gs(vec2(lon-85.,lat-40.),vec2(16.,6.))+gs(vec2(lon-105.,lat-42.),vec2(9.,5.))+gs(vec2(lon-134.,lat+25.),vec2(14.,8.))+gs(vec2(lon-19.,lat+23.),vec2(5.,7.))+gs(vec2(lon-45.,lat-6.),vec2(6.,7.)); dry=clamp(dry*1.25+n1*.35,0.,1.);
+ float mt=gs(vec2(lon-84.,lat-31.),vec2(13.,5.))+gs(vec2(lon-52.,lat-32.),vec2(6.,4.))*.7+gs(vec2(lon-56.35,lat-24.6),vec2(.45,1.3))*1.2+gs(vec2(lon-38.,lat-9.),vec2(4.,5.))*.6+gs(vec2(lon-10.,lat-46.),vec2(5.,1.2))+gs(vec2(lon-44.,lat-42.),vec2(5.,1.))+gs(vec2(lon-57.,lat-28.),vec2(6.,2.5))*.8; mt=clamp(mt+n1*.1,0.,1.); rel=mt;
+ vec3 sand=mix(vec3(.50,.315,.165),vec3(.62,.44,.27),clamp(.5+n2*1.1+n1*.5,0.,1.)); vec3 rock=mix(vec3(.17,.125,.095),vec3(.30,.225,.165),clamp(.5+n2+n3*.8,0.,1.)); vec3 forest=vec3(.028,.052,.018), steppe=vec3(.17,.155,.075), tundra=vec3(.21,.19,.14);
+ vec3 c=mix(steppe,forest,clamp(smoothstep(.45,0.,abs(al-2.)/28.)*1.5+smoothstep(10.,2.,abs(al-52.))*.7+n1*.8,0.,1.)); c=mix(c,tundra,smoothstep(60.,70.,al)); c=mix(c,sand,dry); c=mix(c,rock,mt*.85); float snow=max(smoothstep(66.,74.,al+n1*8.),mt*smoothstep(.12,.3,n2+n1*.4)*smoothstep(26.,30.,lat)*step(60.,lon)); return mix(c,vec3(.72,.74,.78),snow); }

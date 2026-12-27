@@ -1,0 +1,2 @@
+// disc.glsl: the far sky through an open lens: every point becomes a disc. uRes = size, how much wider the source is, radius in pixels
+void main(){ ivec2 p=ivec2(gl_GlobalInvocationID.xy); if(p.x>=int(uRes.x)||p.y>=int(uRes.y)) return; vec2 c=((vec2(p)+.5)/uRes.xy-.5)/uRes.z+.5, k=uRes.w/uRes.xy/uRes.z; vec3 s=vec3(0); const int N=220; for(int i=0;i<N;i++){ float r=sqrt((float(i)+.5)/float(N)),a=float(i)*2.3999632; s+=textureLod(src,c+k*r*vec2(cos(a),sin(a)),0.).rgb; } imageStore(img,p,vec4(s/float(N),1.)); }

@@ -1,0 +1,11 @@
+//#include tone.glsl
+//#include noise.glsl
+// post.glsl: light in the lens and film: bloom, glare of the sun, exposure, white balance, tone, vignette, grain, texts on top
+const float PI=3.14159265;
+vec3 bl(vec2 uv){ return uB.x*textureLod(b1,uv,0.).rgb+uB.y*textureLod(b2,uv,0.).rgb+uB.z*textureLod(b3,uv,0.).rgb+uB.w*textureLod(b4,uv,0.).rgb; }
+void main(){ ivec2 p=ivec2(gl_GlobalInvocationID.xy); ivec2 sz=textureSize(src,0); if(p.x>=sz.x||p.y>=sz.y) return; vec2 uv=(vec2(p)+.5)/vec2(sz), a=vec2(float(sz.x)/float(sz.y),1.), q=(uv-.5)*a*2.; vec3 v=texelFetch(src,p,0).rgb+texelFetch(pts,p,0).rgb; float bw=uB.x+uB.y+uB.z+uB.w; v=v*(1.-bw*uX.w)+bl(uv);
+ if(uS.z>0.){ vec2 d=q-uS.xy; float r=length(d)+1e-4, an=atan(d.y,d.x); vec3 sc=uSC.rgb*uS.z; float st=pow(abs(cos(an*3.+.35)),90.)*.55+pow(abs(cos(an*7.+1.1)),36.)*.22+.16*gn(vec3(cos(an)*9.,sin(an)*9.,1.)); vec3 g=sc*(.0105/(r*r+.00016)*.20+.050*exp(-r*5.5)+.0095*exp(-r*1.8)+(.0085/(r+.012))*max(st,0.)*exp(-r*2.6)*.95); g+=sc*vec3(.45,.72,1.)*.035*exp(-abs(d.y)*120.)*exp(-abs(d.x)*2.1);
+  vec2 c=-uS.xy; for(int i=0;i<6;i++){ float t=float[6](.35,.62,.94,1.28,1.55,1.92)[i], rr=float[6](.035,.018,.060,.028,.095,.045)[i]; vec2 e=q-(uS.xy+c*t); float k=length(e)/rr; vec3 h=vec3(smoothstep(1.03,.90,k),smoothstep(1.00,.87,k),smoothstep(.97,.84,k))*(.25+.75*smoothstep(.2,1.,k)); g+=sc*h*vec3[6](vec3(1.,.55,.25),vec3(.4,.8,1.),vec3(.5,.45,1.),vec3(.3,1.,.7),vec3(1.,.5,.35),vec3(.5,.7,1.))[i]*.0011*uS.w; } v+=g; }
+ v*=uX.x*uWB.rgb; float vg=dot(q/a,q/a); v*=mix(1.,1./pow(1.+.34*vg,2.),uX.y); vec3 o=agx(v,uLk.x,uLk.y,uLk.z); o=mix(o,o*o*(3.-2.*o),uLk.w);
+ float l=dot(o,vec3(.2126,.7152,.0722)); vec3 n=vec3(hash12(vec2(p)+uX.z*vec2(17.,31.)),hash12(vec2(p)+uX.z*vec2(47.,11.)+91.),hash12(vec2(p)+uX.z*vec2(5.,71.)+37.)); vec3 n2=vec3(hash12(vec2(p)+uX.z*vec2(29.,3.)+7.),hash12(vec2(p)+uX.z*vec2(13.,53.)+19.),hash12(vec2(p)+uX.z*vec2(37.,23.)+61.)); float mono=n.x+n2.x-1.; o+=(mono*.75+(n+n2-1.)*.35)*uG.x*(.35+.65*smoothstep(.0,.25,l))*(1.-.55*l);
+ vec4 sh=texelFetch(txs,p,0); { float d_=sh.a*uTS.w; o=mix(o,uTS.rgb,.74*(1.-exp(-1.35*d_))); } vec4 t=texelFetch(txt,p,0); o=o*(1.-clamp(t.a,0.,1.))+t.rgb; o+=(n-.5)/255.; imageStore(img,p,vec4(clamp(o,0.,1.),1)); }

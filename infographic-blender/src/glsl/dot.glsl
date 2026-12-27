@@ -1,0 +1,2 @@
+// dot.glsl: the cube seen from space: one warm light. pos = place (km), dat = brightness, size px at 1080
+void main(){ vec3 P=pos.xyz-uP.xyz; float z=dot(P,uF.xyz); vec2 px=(vec2(dot(P,uR.xyz)/uF.w,dot(P,uU.xyz)/uU.w)/z*.5+.5)*uT.zw; float s=max(dat.y*uT.w/1080.,.60); c=vec4(dat.xzw*0.+vec3(1.,.60,.24)*dat.x*uT.y,1.); if(dat.z>.5) c.rgb=vec3(1.,.93,.80)*dat.x*uT.y; g=vec4(px,s,0); gl_Position=vec4(px/uT.zw*2.-1.,0.,1.); gl_PointSize=2.*s*3.4+1.; }

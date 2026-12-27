@@ -1,0 +1,27 @@
+// cube.glsl: the cube in the wide shots: photographs of the real crowd laid on its faces, with today's light, waves of raised arms, sections that differ, shadow of the number
+vec3 atl(sampler2D t, vec2 uv, vec2 s, float l){ // picture with its smaller copies on the right; l = level
+ l=clamp(l,0.,6.); float a=floor(l),f=l-a; vec3 r=vec3(0); vec2 T=vec2(s.x*1.5,s.y); for(int i=0;i<2;i++){ float k=a+float(i); if(k>6.) k=6.; vec2 z=floor(s*exp2(-k)); vec2 o=k<.5?vec2(0):vec2(s.x,s.y*(1.-exp2(1.-k))); o=floor(o+.01); vec2 p=o+clamp(uv*z,vec2(.5),z-.5); r+=textureLod(t,p/T,0.).rgb*(i==0?1.-f:f); if(f<=0.) break; } return r; }
+bool cubeHit(vec3 o, vec3 d, out float t, out int face){ vec3 id=1./d, b0=vec3(-720.,-720.,0.),b1=vec3(720.,720.,1441.4); vec3 a=(b0-o)*id,b=(b1-o)*id,mn=min(a,b),mx=max(a,b); t=max(max(mn.x,mn.y),mn.z); float e=min(min(mx.x,mx.y),mx.z); face=t==mn.x?(d.x<0.?1:3):t==mn.y?(d.y>0.?0:3):2; return e>t&&t>0.; }
+float numShadow(vec3 o, vec3 d){ if(uDg.x<.5) return 1.; vec3 nr=vec3(.5,-.866,0.),rt=vec3(.866,.5,0.); float dn=dot(d,nr),on=dot(o,nr)-uDg.y; for(int e=0;e<7;e++){ float t1=((float(e)/6.-.5)*uDg.z-on)/dn; if(t1<0.) continue; vec3 q=o+d*t1; vec2 st=vec2((dot(q,rt)+uTx.x*.5)/uTx.x,q.z/uTx.y); if(st.x<0.||st.x>1.||st.y>1.||st.y<0.) continue; if(textureLod(tNum,st,0.).r>.5) return 0.; } return 1.; }
+// colour correction of a layer: from afar skin, hair and shadows between people mute the dye, so every layer is led half-way back to its colour
+vec3 dyeTint(vec3 P, int face){ int ly=P.z>1431.6?0:P.z>1365.?1:P.z>1248.?2:P.z>1118.4?3:P.z>844.8?4:5; vec3 ti=face==2?uTi(6).rgb:face==1?uTe(ly).rgb:uTi(ly).rgb; return mix(vec3(1.),ti,uTi(7).x); }
+vec3 cubeCol(vec3 pc, vec3 rd, float t, int face, float px, float rnd){ // metres
+ vec3 P=pc+rd*t; vec3 n=face==0?vec3(0,-1,0):face==1?vec3(1,0,0):vec3(0,0,1); vec3 ax=face==1?vec3(0,1,0):vec3(1,0,0), ay=face==2?vec3(0,1,0):vec3(0,0,1); vec2 T=face==0?vec2(2880,3204):face==1?vec2(3600,3204):vec2(1440,1440); vec2 sc=face==0?vec2(2.,1./.45):face==1?vec2(2.5,1./.45):vec2(1.,1.);
+ vec2 uv=vec2(dot(P,ax)+720.,face==2?P.y+720.:P.z)*sc; vec3 r=normalize(cross(rd,vec3(0,0,1))),u=cross(r,rd); float dn=dot(rd,n); vec3 a=(r-rd*dot(r,n)/dn)*t*px,b=(u-rd*dot(u,n)/dn)*t*px; vec2 fx=vec2(length(vec2(dot(a,ax),dot(b,ax))),length(vec2(dot(a,ay),dot(b,ay))))*sc; float ppf=4./max(fx.y,1e-3); float l=face==2?log2(max(max(fx.x,fx.y)*.55,1.)):max(log2(max(sqrt(fx.x*fx.y),1e-3))-.35,2.*smoothstep(3.1,1.75,ppf));
+ vec3 s,k; vec2 q=uv/T; if(face==0){ s=atl(tSs,q,T,l); k=atl(tSk,q,T,l); } else if(face==1){ s=atl(tEs,q,T,l); k=atl(tEk,q,T,l); } else { s=atl(tRs,q,T,l); k=atl(tRk,q,T,l); }
+ float sh=1.; if(face==0&&P.z<260.&&uDg.x>.5){ vec3 d=normalize(uSun.xyz+.006*(vec3(fract(rnd*7.),fract(rnd*13.),fract(rnd*29.))-.5)); sh=numShadow(P+n*.5,d); }
+ vec3 c=s*sunT(P.z*.001,uSun.z)*sh+k*uSk.rgb*(face==1?uFe.rgb:vec3(1.));
+ // stadium waves. The hero has waved from his corner, now the crowd answers: rings of raised arms start there and run over both walls and the roof; weaker crests go around the building.
+ // Every group of 24 people x 4 floors joins a little earlier or later than its neighbours, some stay out
+ float per=face==0?P.x+720.:1440.+P.y+720.; { float t_=uWv.x; vec2 gp=face==2?P.xy:vec2(per,P.z), gs_=face==2?vec2(5.,5.):vec2(4.,3.6); vec2 id=floor(gp/gs_); float h=hash12(id+face*53.),h2=hash12(id+face*53.+500.); vec2 q=(id+.5)*gs_, co=face==0?vec2(1440.-q.x,1440.-q.y):face==1?vec2(q.x-1440.,1440.-q.y):vec2(720.-q.x,q.y+720.);
+  float x=t_-3.95-length(co)/720.+(h-.5)*.17, y=mod(x,1.6), w=1.65*step(0.,x)*smoothstep(0.,.09,y)*exp(-max(y-.13,0.)*5.4);
+  if(face!=2){ float ph=q.x/820.-t_*.20+q.y/1440.*.16+(h-.5)*.075; w+=.55*exp(-pow((fract(ph)-.5)*15.,2.)); float p2=q.x/1300.+t_*.12-q.y/1440.*.22+.37+(h2-.5)*.06; w+=.36*exp(-pow((fract(p2)-.5)*21.,2.)); }
+  w*=.40+1.0*h2; w+=.22*pow(h2,6.)*(.5+.5*sin(t_*5.+h*40.)); w*=uWv.y; c*=1.+w*vec3(1.05,.98,.90); c=mix(c,dot(c,vec3(.2126,.7152,.0722))*vec3(1.20,1.02,.84),min(.33*w,.62)); }      // raised arms, palms and light sleeves
+ // groups: friends and families who came together. Three sizes of patches that differ in brightness, strength and shade of colour and live their own life; a patch smaller than the pixel fades out
+ float mk=smoothstep(.22,1.1,t*px*uRes.y/1080.); if(mk>0.){ vec2 fm=fx/sc, q=face==2?P.xy+720.:vec2(per,P.z); vec3 m=vec3(0); for(int i=0;i<4;i++){ vec2 cs=i==0?vec2(2.5,1.8):i==1?vec2(6.5,3.6):i==2?vec2(17.,7.2):vec2(48.,25.2); if(face==2) cs=cs.xx; float a=(i==0?.36:i==1?.20:i==2?.13:.09)*smoothstep(1.4,.4,max(fm.x/cs.x,fm.y/cs.y)); if(a<=0.) continue; vec2 id=floor(q/cs)+float(i)*71.+float(face)*131.; float r1=hash12(id),r2=hash12(id+917.),r3=hash12(id+533.); m+=a*vec3(r1*2.-1.+.40*sin(uWv.x*(1.5+3.5*r2)+r1*40.),r2*2.-1.,r3*2.-1.); }
+  c*=exp(mk*m.x); float L=dot(c,vec3(.2126,.7152,.0722)); c=max(L+(c-L)*(1.+mk*m.y*.9),0.); c*=1.+mk*m.z*vec3(.30,-.05,-.30); }
+ c*=dyeTint(P,face); if(face!=2) c*=mix(.30,1.,smoothstep(.2,4.,P.z)); else c*=mix(vec3(1.),vec3(1.92,1.82,1.70),smoothstep(.75,.12,abs(dn)));    // seen at a low angle the roof shows lit heads and shoulders, not the gaps between them (measured against the real crowd)
+ // sections: patches of 40 x 18 m and big soft areas
+ float g=gn(vec3(per/170.,P.z/110.,face==2?P.y/150.:2.)); c*=1.+.10*g; float L=dot(c,vec3(.2126,.7152,.0722)); c=max(L+(c-L)*uWv.z,0.);
+ if(uGl.w>0.){ vec2 id=floor(vec2(per/4.,P.z/3.6)); float tw=hash12(id); c+=uGl.rgb*uGl.w*(.35+1.3*tw*tw)*mix(vec3(1.),c/max(L,1e-4),.35); }
+ return c; }
